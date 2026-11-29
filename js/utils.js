@@ -38,9 +38,54 @@ window.Utils = (() => {
     return isIndianPhone(n) ? `91${n}` : "";
   };
 
+  const pad2 = (n) => String(n).padStart(2, "0");
+
+  const ymdFromParts = (y, m, d) => {
+    const year = Number(y), month = Number(m), day = Number(d);
+    if (!year || !month || !day) return "";
+    if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+    return `${year}-${pad2(month)}-${pad2(day)}`;
+  };
+
+  const dateFromInstant = (d) => {
+    const tz = window.APP_CONFIG?.TIMEZONE || "Asia/Kolkata";
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    } catch {
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+  };
+
+  const parseFlexibleDate = (value) => {
+    if (value == null || value === "") return "";
+    if (value instanceof Date && !Number.isNaN(value.getTime())) return dateFromInstant(value);
+    const s = String(value).trim();
+    if (!s) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    let m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (m) return ymdFromParts(m[3], m[2], m[1]);
+    m = s.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/);
+    if (m) return ymdFromParts(m[1], m[2], m[3]);
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return dateFromInstant(d);
+    const sliced = s.slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(sliced) ? sliced : "";
+  };
+
+  const dateInput = (value) => parseFlexibleDate(value);
+
+  const DATE_ONLY_KEYS = ["inquiryDate", "demo1Date", "demo2Date", "demo3Date"];
+
+  const normalizeInquiryDates = (row) => {
+    if (!row || typeof row !== "object") return row;
+    const out = { ...row };
+    DATE_ONLY_KEYS.forEach((k) => { if (out[k]) out[k] = dateInput(out[k]); });
+    return out;
+  };
+
   const formatDate = (value) => {
     if (!value) return "—";
-    const s = String(value).slice(0, 10);
+    const s = dateInput(value);
     const [y, m, d] = s.split("-");
     if (!y || !m || !d) return esc(value);
     return `${d}-${m}-${y}`;
@@ -51,6 +96,7 @@ window.Utils = (() => {
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return formatDate(value);
     return d.toLocaleString(window.APP_CONFIG?.DATE_FORMAT || "en-IN", {
+      timeZone: window.APP_CONFIG?.TIMEZONE || "Asia/Kolkata",
       day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
     });
   };
@@ -76,7 +122,7 @@ window.Utils = (() => {
 
   const inDateRange = (isoDate, range) => {
     if (!range || range === "all") return true;
-    const d = String(isoDate || "").slice(0, 10);
+    const d = dateInput(isoDate);
     if (!d) return false;
     const t = today();
     if (range === "today") return d === t;
@@ -127,10 +173,15 @@ window.Utils = (() => {
     return s;
   };
 
+  const csvCell = (header, row) => {
+    if (DATE_ONLY_KEYS.includes(header)) return dateInput(row[header]) || "";
+    return row[header];
+  };
+
   const downloadCsv = (filename, rows, headers) => {
     const lines = [headers.join(",")];
     rows.forEach((row) => {
-      lines.push(headers.map((h) => csvEscape(row[h])).join(","));
+      lines.push(headers.map((h) => csvEscape(csvCell(h, row))).join(","));
     });
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -157,7 +208,8 @@ window.Utils = (() => {
   const sourceClass = (source) => (source === "Google Form" ? "info" : "self");
 
   return {
-    esc, uid, today, digits, isIndianPhone, normalizePhone, waPhone,
+    esc, uid, today, dateInput, parseFlexibleDate, normalizeInquiryDates, DATE_ONLY_KEYS,
+    digits, isIndianPhone, normalizePhone, waPhone,
     formatDate, formatDateTime, fullName, startedDemo, demoLabel,
     inDateRange, matchesSearch, findDuplicates, csvEscape, downloadCsv,
     debounce, statusClass, sourceClass
