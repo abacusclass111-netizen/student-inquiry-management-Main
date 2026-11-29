@@ -75,7 +75,7 @@ window.InquiryForm = (() => {
         <p class="muted">Source is set automatically to <span class="badge ${Utils.sourceClass(source)}">${Utils.esc(source)}</span>. Staff never type it.</p>
         <form id="inqForm" class="form-grid" novalidate>
           <div class="section-title">Basic Information</div>
-          <div class="field"><label for="inquiryDate">Inquiry Date</label><input id="inquiryDate" type="date" value="${Utils.esc(row?.inquiryDate?.slice(0, 10) || Utils.today())}" required><div class="err"></div></div>
+          <div class="field"><label for="inquiryDate">Inquiry Date</label><input id="inquiryDate" type="date" value="${Utils.esc(Utils.dateInput(row?.inquiryDate) || Utils.today())}" required><div class="err"></div></div>
           <div class="field"><label for="centreName">Centre Name</label><select id="centreName">${centres.map((c) => `<option ${c.name === row?.centreName ? "selected" : ""}>${Utils.esc(c.name)}</option>`).join("")}</select><div class="err"></div></div>
           <div class="field"><label>Source</label><input value="${Utils.esc(source)}" disabled></div>
           <div class="field"><label>Serial Number</label><input value="${Utils.esc(row?.serialNo || "Auto")}" disabled></div>
@@ -102,11 +102,11 @@ window.InquiryForm = (() => {
           <div class="field"><label for="schoolTiming">School Timing</label><input id="schoolTiming" placeholder="8:00 AM - 2:00 PM" value="${Utils.esc(row?.schoolTiming || "")}"></div>
 
           <div class="section-title">Demo Details</div>
-          <div class="field"><label>Demo Day 1 Date</label><input id="demo1Date" type="date" value="${Utils.esc((row?.demo1Date || "").slice(0, 10))}"></div>
+          <div class="field"><label>Demo Day 1 Date</label><input id="demo1Date" type="date" value="${Utils.esc(Utils.dateInput(row?.demo1Date))}"></div>
           <div class="field"><label>Demo Day 1 Attendance</label><select id="demo1Attendance">${options(APP_CONFIG.ATTENDANCE_VALUES, row?.demo1Attendance)}</select></div>
-          <div class="field"><label>Demo Day 2 Date</label><input id="demo2Date" type="date" value="${Utils.esc((row?.demo2Date || "").slice(0, 10))}"></div>
+          <div class="field"><label>Demo Day 2 Date</label><input id="demo2Date" type="date" value="${Utils.esc(Utils.dateInput(row?.demo2Date))}"></div>
           <div class="field"><label>Demo Day 2 Attendance</label><select id="demo2Attendance">${options(APP_CONFIG.ATTENDANCE_VALUES, row?.demo2Attendance)}</select></div>
-          <div class="field"><label>Demo Day 3 Date</label><input id="demo3Date" type="date" value="${Utils.esc((row?.demo3Date || "").slice(0, 10))}"></div>
+          <div class="field"><label>Demo Day 3 Date</label><input id="demo3Date" type="date" value="${Utils.esc(Utils.dateInput(row?.demo3Date))}"></div>
           <div class="field"><label>Demo Day 3 Attendance</label><select id="demo3Attendance">${options(APP_CONFIG.ATTENDANCE_VALUES, row?.demo3Attendance)}</select></div>
 
           <div class="section-title">Admission</div>
@@ -129,7 +129,7 @@ window.InquiryForm = (() => {
   }
 
   async function save(row, thenWhatsApp) {
-    const data = collect();
+    const data = Utils.normalizeInquiryDates(collect());
     if (!clientValidate(data)) return;
     const dups = Utils.findDuplicates(App.state.inquiries, data, row?.id);
     if (dups.length && !confirm("A similar inquiry already exists. Do you want to continue?")) return;
