@@ -129,7 +129,7 @@ window.API = (() => {
       case "listTemplates":
         return { success: true, data: { templates } };
       case "saveInquiry": {
-        const raw = { ...payload.inquiry };
+        const raw = Utils.normalizeInquiryDates({ ...payload.inquiry });
         raw.id = Utils.uid("inq");
         raw.serialNo = nextSerial(inquiries);
         raw.source = "Self";
@@ -147,7 +147,7 @@ window.API = (() => {
       case "updateInquiry": {
         const idx = inquiries.findIndex((x) => x.id === payload.inquiry?.id);
         if (idx < 0) throw new Error("Inquiry not found.");
-        const merged = {
+        const merged = Utils.normalizeInquiryDates({
           ...inquiries[idx],
           ...payload.inquiry,
           source: inquiries[idx].source,
@@ -158,7 +158,7 @@ window.API = (() => {
           updatedAt: new Date().toISOString(),
           motherPhone: Utils.normalizePhone(payload.inquiry.motherPhone),
           fatherPhone: Utils.normalizePhone(payload.inquiry.fatherPhone)
-        };
+        });
         validateInquiry(merged);
         inquiries[idx] = merged;
         store(KEYS.inquiries, inquiries);
@@ -276,9 +276,9 @@ window.API = (() => {
     }
   }
 
-  async function postFetch(url, payload) {
+  async function postFetch(url, payload, timeoutMs) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 20000);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -290,19 +290,19 @@ window.API = (() => {
       const text = await res.text();
       return parseGasText(text);
     } catch (err) {
-      if (err.name === "AbortError") throw new Error("Google Sheet request timed out.");
+      if (err.name === "AbortError") throw new Error("Google Sheet request timed out. If you clicked Sync Now, wait and try again after redeploying the Web app.");
       throw err;
     } finally {
       clearTimeout(timer);
     }
   }
 
-  function jsonp(url, payload) {
+  function jsonp(url, payload, timeoutMs) {
     return new Promise((resolve, reject) => {
       const cb = "gasCb" + Date.now() + Math.floor(Math.random() * 1e6);
       const script = document.createElement("script");
       let done = false;
-      const timer = setTimeout(() => finish(new Error("Google Sheet request timed out. Redeploy: Who has access = Anyone.")), 18000);
+      const timer = setTimeout(() => finish(new Error("Google Sheet request timed out. Redeploy: Who has access = Anyone.")), timeoutMs || 18000);
       function finish(err, data) {
         if (done) return;
         done = true;
@@ -313,7 +313,7 @@ window.API = (() => {
         else resolve(data);
       }
       window[cb] = (data) => finish(null, data);
-      script.onerror = () => finish(new Error("Could not reach Google Apps Script. Redeploy Web app with Who has access = Anyone."));
+      script.onerror = () => finish(new Error("Could not reach Google Apps Script. In Apps Script: Deploy → Manage deployments → Edit → Who has access = Anyone → New version → Deploy. Also set REQUIRE_GOOGLE_AUTH: false in Config.gs."));
       script.onload = () => {
         setTimeout(() => {
           if (!done) finish(new Error("Google returned a red script error. Save uses POST now — paste the updated Code.gs and Deploy → New version."));
@@ -372,20 +372,17 @@ window.API = (() => {
     if (needAuth && !token) throw new Error("Google sign-in is required.");
     const bodyPayload = needAuth ? { ...payload, authToken: token } : payload;
 
+    const timeoutMs = payload.action === "syncGoogleForm" ? 90000 : 20000;
     let json;
-    if (WRITE_ACTIONS[payload.action]) {
-      try {
-        json = await postFetch(url, bodyPayload);
-      } catch (err) {
-        const msg = String(err.message || err);
-        if (/Failed to fetch|NetworkError|CORS|Load failed/i.test(msg)) {
-          json = await jsonp(url, bodyPayload);
-        } else {
-          throw err;
-        }
+    try {
+      json = await postFetch(url, bodyPayload, timeoutMs);
+    } catch (err) {
+      const msg = String(err.message || err);
+      if (/Failed to fetch|NetworkError|CORS|Load failed|invalid response|login\/error page/i.test(msg)) {
+        json = await jsonp(url, bodyPayload, timeoutMs);
+      } else {
+        throw err;
       }
-    } else {
-      json = await jsonp(url, bodyPayload);
     }
     if (!json || json.success === false) throw new Error(json?.error || "Request failed");
     return json;
