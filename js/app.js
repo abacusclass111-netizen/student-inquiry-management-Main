@@ -67,7 +67,7 @@ window.App = (() => {
     try {
       const res = await API.dashboard();
       const d = res.data || {};
-      state.inquiries = d.inquiries || [];
+      state.inquiries = (d.inquiries || []).map(Utils.normalizeInquiryDates);
       state.centres = d.centres || [];
       state.templates = d.templates || state.templates || [];
       if (!state.centres.length) {
