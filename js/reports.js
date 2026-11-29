@@ -64,6 +64,10 @@ window.Reports = (() => {
       try {
         for (const o of data) {
           o.status = o.status || "Pending";
+          o.inquiryDate = Utils.parseFlexibleDate(o.inquiryDate) || Utils.today();
+          o.demo1Date = Utils.parseFlexibleDate(o.demo1Date);
+          o.demo2Date = Utils.parseFlexibleDate(o.demo2Date);
+          o.demo3Date = Utils.parseFlexibleDate(o.demo3Date);
           await API.saveInquiry(o);
           n++;
         }
