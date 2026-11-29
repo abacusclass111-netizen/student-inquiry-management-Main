@@ -12,7 +12,7 @@ window.Dashboard = (() => {
   function render() {
     const rows = App.state.inquiries || [];
     const s = stats(rows);
-    const recent = [...rows].sort((a, b) => String(b.inquiryDate).localeCompare(String(a.inquiryDate))).slice(0, 8);
+    const recent = [...rows].sort((a, b) => String(Utils.dateInput(b.inquiryDate)).localeCompare(String(Utils.dateInput(a.inquiryDate)))).slice(0, 8);
     const sources = {};
     const centres = {};
     rows.forEach((x) => {
@@ -53,7 +53,7 @@ window.Dashboard = (() => {
         ${recent.length ? `<div class="table-wrap"><table>
           <thead><tr><th>Student</th><th>Centre</th><th>Source</th><th>Status</th></tr></thead>
           <tbody>${recent.map((x) => `<tr>
-            <td><strong>${Utils.esc(Utils.fullName(x.studentName, x.studentSurname))}</strong></td>
+            <td><strong>${Utils.esc(Utils.fullName(x.studentName, x.studentSurname))}</strong><small> ${Utils.formatDate(x.inquiryDate)}</small></td>
             <td>${Utils.esc(x.centreName)}</td>
             <td><span class="badge ${Utils.sourceClass(x.source)}">${Utils.esc(x.source)}</span></td>
             <td><span class="badge ${Utils.statusClass(x.status)}">${Utils.esc(x.status)}</span></td>
